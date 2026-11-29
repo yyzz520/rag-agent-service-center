@@ -91,6 +91,10 @@
 
 API：`POST /api/v1/eval/experiments`（body: `{"name":"rerank"}`）、`GET /api/v1/eval/experiments`。
 
+### 评测套件（eval-suite）
+
+`make eval-suite` 默认跑路由 + 检索（低成本）；`ARGS="--with-llm --gate"` 加生成/Agent/计划并执行门禁；`ARGS="--experiment rerank"` 跑单变量 A/B。每项独立捕获异常，汇总写 `data/eval/suite_reports.jsonl`，任一项失败或门禁失败时非 0 退出。操作方法与解读口径见 `.claude/skills/eval-suite/SKILL.md`——Skill 只负责调用与解读，评分/阈值仍在代码里。
+
 ## 6. Badcase 诊断
 
 `GET /api/v1/eval/diagnosis` 读最近一次三层评测，按规则归因：

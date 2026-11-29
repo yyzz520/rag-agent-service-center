@@ -110,6 +110,7 @@ make eval-gate     # 最近一次评测 vs baseline 阈值，低于阈值非 0 �
 make eval-router   # 路由准确率/混淆矩阵（规则分类，零 LLM 花费）
 make eval-plan     # Plan-and-Execute 窄场景：成功率/步数/token/耗时（真调 LLM，有花费）
 make eval-experiment NAME=rerank  # 单变量 A/B：同一题集只改一个变量，输出差值与配对 CI
+make eval-suite    # 评测套件：路由+检索；ARGS="--with-llm --gate" 加生成/Agent/计划+门禁
 make quality-report # 从 trace 聚合各阶段 p50/p95 耗时与 token 消耗（DAYS=7）
 make seed          # 启动服务后一键上传 samples/medical（已存在跳过）
 make seed-eval     # seed + 跑一次检索评测
@@ -152,6 +153,7 @@ make seed-demo-docs   # 启动服务后批量上传（admin）
 
 - `.claude/skills/enterprise-kb-qa/`：企业知识库问答，含引用/拒答契约与失败处理
 - `.claude/skills/warehouse-batch-status/`：仓储批号状态查询，走 MCP 外部工具 + 人工审批
+- `.claude/skills/eval-suite/`：评测套件的操作说明（调用 runner、解读区间/门禁，不承载评分逻辑）
 - Skill 与 Prompt/Tool 的区别、调用链、输出契约和评测依据见 [Skill 案例](docs/skill-case.md)
 - 完整业务案例（制药企业 GMP 物料/成品仓：批记录、偏差、放行审批）见 [质量合规助手案例](docs/case-study.md)
 
@@ -174,6 +176,7 @@ make seed-demo-docs   # 启动服务后批量上传（admin）
 - **Agent**：8 条任务，工具路由 1.0、完成率 1.0、平均 0.88 步、约 3071 token；负样本 3/3 干净拒答，禁工具任务 0 调用。
 - **诊断/门禁**：`GET /eval/diagnosis` 做规则化 badcase 归因（检索/精排/生成/拒答）；`make eval-gate` 指标低于 baseline 阈值直接非 0 退出。每份评测报告都带 `prompt_version` 和 `dataset.sha256`（题集指纹），跨运行对比分数前先核对这两个是否一致；关键指标同时给 95% bootstrap 区间，生成评测可传 `repeat>1` 同题多跑看波动。
 - **运维视图**：`make quality-report` 从 trace 聚合各阶段 p50/p95 耗时与 token 消耗；`/metrics` 给请求级计数/延迟，配合定位瓶颈。
+- **评测套件**：`make eval-suite` 串起路由/检索（可选 `ARGS="--with-llm --gate --experiment rerank"`），输出统一汇总与非 0 退出码；操作说明见 `.claude/skills/eval-suite/SKILL.md`。
 - **A/B 实验**：`make eval-experiment NAME=...`，三个变量都跑过：rerank 关→开 MRR 0.366→0.869（Δ+0.503，95% CI [0.445, 0.553]）；拒答收口关→开 refusal_rate 0.75→1.0、negative_cited_rate 0.25→0；计划 schema 关→开 success_rate 0.2→1.0（Δ+0.8，CI [0.4, 1.0]）。报告带配对区间和 `comparable`，工作台「评测数据」展示对比表。
 
 ![RAG 检索 recall@1 对比](docs/images/eval-recall-at-1.svg)

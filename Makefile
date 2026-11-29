@@ -1,8 +1,9 @@
 PYTHON ?= .venv/bin/python
 DAYS ?= 7
-NAME ?= rerank
+NAME := rerank
+ARGS ?=
 
-.PHONY: venv install install-dev test lint verify eval-gate eval-router eval-plan eval-experiment export-finetune quality-report seed seed-eval reindex security run workspace-reset demo-docs seed-demo-docs
+.PHONY: venv install install-dev test lint verify eval-gate eval-router eval-plan eval-experiment eval-suite export-finetune quality-report seed seed-eval reindex security run workspace-reset demo-docs seed-demo-docs
 
 .venv:
 	python3 -m venv .venv
@@ -37,6 +38,9 @@ eval-plan:
 
 eval-experiment:
 	$(PYTHON) scripts/run_experiment.py --name $(NAME)
+
+eval-suite:
+	$(PYTHON) scripts/eval_suite.py $(ARGS)
 
 quality-report:
 	$(PYTHON) scripts/quality_report.py --days $(DAYS)
