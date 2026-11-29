@@ -80,7 +80,7 @@
 本地当前索引上实测：
 
 - **rerank 关→开**：MRR 0.366→0.869（Δ+0.503，95% CI [0.445, 0.553]），recall@1 0→0.869
-- **拒答收口 关→开**：refusal_rate 0.75→1.0（Δ+0.25），negative_cited_rate 0.25→0（Δ-0.25）
+- **拒答收口 关→开**：refusal_rate 0.875→1.0，negative_cited_rate 0.125→0；修复“正文末尾出现拒答词就清引用”的误判后，correct_rate 从 0.917→1.0、citation_rate 保持 1.0
 - **计划 schema 关→开**：success_rate 0.2→1.0（Δ+0.8，95% CI [0.4, 1.0]），平均 token +46（CI [-10, 95]，差异不显著）
 
 口径：

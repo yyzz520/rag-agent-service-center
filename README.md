@@ -190,7 +190,7 @@ make eval-nightly
 - **诊断/门禁**：`GET /eval/diagnosis` 做规则化 badcase 归因（检索/精排/生成/拒答）；`make eval-gate` 指标低于 baseline 阈值直接非 0 退出。每份评测报告都带 `prompt_version` 和 `dataset.sha256`（题集指纹），跨运行对比分数前先核对这两个是否一致；关键指标同时给 95% bootstrap 区间，生成评测可传 `repeat>1` 同题多跑看波动。
 - **运维视图**：`make quality-report` 从 trace 聚合各阶段 p50/p95 耗时与 token 消耗；`/metrics` 给请求级计数/延迟，配合定位瓶颈。
 - **评测套件**：`make eval-suite` 串起路由/检索（可选 `ARGS="--with-llm --gate --experiment rerank"`），输出统一汇总与非 0 退出码；操作说明见 `.claude/skills/eval-suite/SKILL.md`。
-- **A/B 实验**：`make eval-experiment NAME=...`，三个变量都跑过：rerank 关→开 MRR 0.366→0.869（Δ+0.503，95% CI [0.445, 0.553]）；拒答收口关→开 refusal_rate 0.75→1.0、negative_cited_rate 0.25→0；计划 schema 关→开 success_rate 0.2→1.0（Δ+0.8，CI [0.4, 1.0]）。报告带配对区间和 `comparable`，工作台「评测数据」展示对比表。
+- **A/B 实验**：`make eval-experiment NAME=...`，三个变量都跑过：rerank 关→开 MRR 0.366→0.869（Δ+0.503，95% CI [0.445, 0.553]）；拒答收口关→开 refusal_rate 0.875→1.0、negative_cited_rate 0.125→0（修复误判正常回答的引用后重跑，correct_rate 0.917→1.0）；计划 schema 关→开 success_rate 0.2→1.0（Δ+0.8，CI [0.4, 1.0]）。报告带配对区间和 `comparable`，工作台「评测数据」展示对比表。
 
 ![RAG 检索 recall@1 对比](docs/images/eval-recall-at-1.svg)
 
