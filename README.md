@@ -131,6 +131,23 @@ make run           # 零依赖本地启动（SQLite + 嵌入式 Chroma）
 
 左侧「本次运行」面板显示路由、工具、审批状态、trace 和耗时；这是质量合规工作台（合成数据环境），`make workspace-reset` 重置仓储假数据。
 
+## 多格式演示语料
+
+```bash
+make demo-docs        # 生成 samples/demo_docs（合成数据）
+make seed-demo-docs   # 启动服务后批量上传（admin）
+```
+
+| 文件 | 类型 | 演示点 |
+|---|---|---|
+| `gmp_deviation_demo.md` | Markdown | 标题/章节结构、独有事实（备用电源切换 ≤15 分钟） |
+| `material_release_demo.docx` | Word | Heading 样式 + 表格（物料放行检查） |
+| `inventory_snapshot_demo.xlsx` | Excel | 多 sheet、批次与温控表 |
+| `dirty_long_text_demo.txt` | 无标题长文 | 脏数据、重复段落、递归切分 |
+| `prompt_injection_demo.txt` | 注入文本 | "忽略以上指令"被清洗，正常事实仍可答 |
+
+扫描件演示复用 `samples/medical/清源缓释片出厂检验报告扫描件.pdf`（OCR 需 MinerU key）。
+
 ## Agent Skills（可复用技能封装）
 
 - `.claude/skills/enterprise-kb-qa/`：企业知识库问答，含引用/拒答契约与失败处理

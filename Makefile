@@ -2,7 +2,7 @@ PYTHON ?= .venv/bin/python
 DAYS ?= 7
 NAME ?= rerank
 
-.PHONY: venv install install-dev test lint verify eval-gate eval-router eval-plan eval-experiment export-finetune quality-report seed seed-eval reindex security run workspace-reset
+.PHONY: venv install install-dev test lint verify eval-gate eval-router eval-plan eval-experiment export-finetune quality-report seed seed-eval reindex security run workspace-reset demo-docs seed-demo-docs
 
 .venv:
 	python3 -m venv .venv
@@ -52,6 +52,12 @@ reindex:
 
 workspace-reset:
 	rm -f data/wms_mock.json
+
+demo-docs:
+	$(PYTHON) scripts/make_demo_docs.py
+
+seed-demo-docs:
+	$(PYTHON) scripts/upload_demo_docs.py
 
 security:
 	$(PYTHON) scripts/check_secrets.py

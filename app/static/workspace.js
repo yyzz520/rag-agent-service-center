@@ -766,7 +766,7 @@ function renderDocList(items) {
   if (!items.length) {
     const p = document.createElement("p");
     p.className = "muted";
-    p.textContent = "还没有文档，先上传一份（samples/medical 里有 md/docx/xlsx/pdf 示例）。";
+    p.textContent = "还没有文档，先上传一份（samples/demo_docs 可用 make demo-docs 生成）。";
     box.appendChild(p);
     return;
   }
