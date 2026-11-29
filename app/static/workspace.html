@@ -38,13 +38,6 @@
         <button class="nav-btn" data-tab="eval">评测数据</button>
       </nav>
 
-      <h2>评测快照</h2>
-      <div class="mini-row"><span>检索 MRR</span><b id="miniMrr">—</b></div>
-      <div class="mini-row"><span>生成正确率</span><b id="miniCorrect">—</b></div>
-      <div class="mini-row"><span>路由准确率</span><b id="miniRouterAcc">—</b></div>
-      <div class="mini-row"><span>计划成功率</span><b id="miniPlanSuccess">—</b></div>
-      <div class="mini-row"><span>pytest</span><b>138</b></div>
-      <p class="side-note">登录后自动读取最近一次评测；完整数据见「评测数据」页签。</p>
       <button id="runToggleSide" class="ghost side-btn">查看本次运行</button>
     </aside>
 
@@ -168,6 +161,13 @@
         </section>
 
         <section id="tab-eval" class="tab">
+          <div id="evalSummary" class="eval-summary">
+            <div class="eval-metric"><span>检索 MRR</span><b id="miniMrr">—</b></div>
+            <div class="eval-metric"><span>生成正确率</span><b id="miniCorrect">—</b></div>
+            <div class="eval-metric"><span>路由准确率</span><b id="miniRouterAcc">—</b></div>
+            <div class="eval-metric"><span>计划成功率</span><b id="miniPlanSuccess">—</b></div>
+            <div class="eval-metric"><span>pytest</span><b>138</b></div>
+          </div>
           <div id="abPanel" class="ab-panel"></div>
           <div class="row">
             <button id="loadEval" class="ghost">刷新评测数据</button>
