@@ -13,7 +13,15 @@ REFUSAL_MARKERS = (
 
 
 def is_refusal(text: str) -> bool:
-    return len(text.strip()) <= 300 and any(m in text for m in REFUSAL_MARKERS)
+    """整段拒答判定：拒答话术必须出现在开头附近，不能因为正文末尾一句
+    “资料中未提及……”就把正常回答的清引用掉（评测 A/B 抓到过这个误判）。"""
+    s = text.strip()
+    if not s or len(s) > 300:
+        return False
+    head = s[:40]
+    if any(m in head for m in REFUSAL_MARKERS):
+        return True
+    return len(s) <= 40 and any(m in s for m in REFUSAL_MARKERS)
 
 
 def strip_citations(text: str) -> str:

@@ -21,3 +21,14 @@ def test_long_text_with_marker_is_not_refusal():
     answer, out = finalize(text, sources)
     assert answer == text
     assert out is sources
+
+
+def test_late_refusal_marker_keeps_normal_answer_and_citations():
+    text = (
+        "发现关键偏差后，应按以下步骤上报质量部：立即口头报告、24 小时内书面记录。"
+        "资料中未提及其他上报方式，需严格遵循上述时限要求。"
+    )
+    sources = [{"id": 1, "source": "a.pdf"}]
+    answer, out = finalize(text, sources)
+    assert answer == text
+    assert out is sources
