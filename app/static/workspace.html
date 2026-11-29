@@ -168,6 +168,29 @@
             <div class="eval-metric"><span>计划成功率</span><b id="miniPlanSuccess">—</b></div>
             <div class="eval-metric"><span>pytest</span><b>138</b></div>
           </div>
+          <details class="metric-defs">
+            <summary>指标口径（中文名 + 定义）</summary>
+            <div id="defsBody" class="defs-body"></div>
+          </details>
+
+          <div class="card run-compare">
+            <h3>运行对比</h3>
+            <div class="row compare-row">
+              <select id="cmpTask">
+                <option value="retrieval">检索</option>
+                <option value="generation">生成</option>
+                <option value="agent">Agent</option>
+                <option value="router">路由</option>
+                <option value="plan">计划</option>
+              </select>
+              <select id="cmpA"></select>
+              <span class="muted">vs</span>
+              <select id="cmpB"></select>
+              <button id="cmpRun" class="ghost">对比</button>
+            </div>
+            <div id="cmpResult" class="cmp-result muted">选择两次运行后对比。</div>
+          </div>
+
           <div id="abPanel" class="ab-panel"></div>
           <div class="row">
             <button id="loadEval" class="ghost">刷新评测数据</button>

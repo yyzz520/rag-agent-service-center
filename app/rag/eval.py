@@ -153,6 +153,7 @@ def run_eval(note: str | None = None, overrides: dict | None = None) -> dict:
         "note": note,
         "prompt_version": prompts.versions(("rewrite",)),
         "dataset": manifest.dataset_manifest(GOLDEN_PATH),
+        "models": {"llm": settings.llm_model, "embedding": settings.embed_model, "rerank": settings.rerank_model},
         "metrics": _metrics(results, params["max_docs"]),
         "params": params,
         "items": results,

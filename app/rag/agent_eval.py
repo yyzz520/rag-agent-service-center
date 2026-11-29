@@ -185,6 +185,7 @@ def run_agent_eval(note: str | None = None) -> dict:
         "note": note,
         "prompt_version": prompts.versions(("agent", "citation")),
         "dataset": manifest.dataset_manifest(TASKS_PATH),
+        "models": {"llm": settings.llm_model, "embedding": settings.embed_model, "rerank": settings.rerank_model},
         "metrics": _metrics(results),
         "items": results,
     }

@@ -173,6 +173,7 @@ def run_gen_eval(note: str | None = None, repeat: int = 1) -> dict:
         "repeat": repeat,
         "prompt_version": prompts.versions(("citation", "judge")),
         "dataset": manifest.dataset_manifest(GOLDEN_PATH),
+        "models": {"llm": settings.llm_model, "embedding": settings.embed_model, "rerank": settings.rerank_model},
         "metrics": _metrics(results),
         "items": results,
     }

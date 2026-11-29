@@ -66,7 +66,15 @@ def _history(runs: list[dict]) -> dict:
         "total": len(runs),
         "latest": runs[-1] if runs else None,
         "summary": [
-            {"run": i, "note": r.get("note"), "metrics": r.get("metrics")}
+            {
+                "run": i,
+                "note": r.get("note"),
+                "ts": r.get("ts"),
+                "metrics": r.get("metrics"),
+                "dataset": r.get("dataset"),
+                "prompt_version": r.get("prompt_version"),
+                "models": r.get("models"),
+            }
             for i, r in enumerate(runs, start=1)
         ],
     }

@@ -161,6 +161,7 @@ def run_experiment(name: str, note: str | None = None) -> dict:
         "title": spec["title"],
         "task": spec["task"],
         "cost": spec["cost"],
+        "models": {"llm": settings.llm_model, "embedding": settings.embed_model, "rerank": settings.rerank_model},
         "baseline": {"config": base_cfg, "metrics": base.get("metrics")},
         "variant": {"config": var_cfg, "metrics": var.get("metrics")},
         **compared,

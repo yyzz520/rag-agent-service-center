@@ -153,6 +153,7 @@ def run_plan_eval(note: str | None = None, agent_factory=None) -> dict:
         "note": note,
         "prompt_version": prompts.versions(("plan", "plan_synth")),
         "dataset": manifest.dataset_manifest(TASKS_PATH),
+        "models": {"llm": settings.llm_model, "embedding": settings.embed_model, "rerank": settings.rerank_model},
         "metrics": _metrics(items),
         "items": items,
     }

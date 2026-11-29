@@ -1,5 +1,5 @@
 const API = "/api/v1";
-const state = { token: "", agentConv: null, planConv: null, lastMs: 0, docId: null, docPage: null, docBlobUrl: null, chunkItems: [] };
+const state = { token: "", agentConv: null, planConv: null, lastMs: 0, docId: null, docPage: null, docBlobUrl: null, chunkItems: [], evalHistories: {} };
 
 const $ = (id) => document.getElementById(id);
 
@@ -591,9 +591,81 @@ async function fetchEval() {
   ]);
 }
 
-function fmt(v) {
-  return v === undefined || v === null ? "—" : Number(v).toFixed(3);
+
+const METRIC_DEFS = {
+  "recall@1": ["召回率@1", "正确块排在第 1 名的题目占比"],
+  "recall@5": ["召回率@5", "正确块排在前 5 名的题目占比"],
+  "recall@16": ["召回率@16", "正确块排在前 16 名的题目占比"],
+  "mrr": ["MRR 平均倒数排名", "正确块名次倒数的平均值，越接近 1 越好"],
+  "ndcg@16": ["NDCG@16 排序质量", "考虑名次的排序质量，1 为理想"],
+  "precision@16": ["精确率@16", "前 16 个候选里命中的比例"],
+  "correct_rate": ["正确率", "答案包含参考答案关键事实的比例"],
+  "citation_rate": ["引用率", "答案带 [n] 引用的比例"],
+  "citation_correct_rate": ["引用正确率", "引用指向期望来源的比例"],
+  "citation_wrong_rate": ["引用错误率", "有引用但指向错误来源的比例"],
+  "citation_missing_rate": ["引用缺失率", "正确回答但没有引用"],
+  "refusal_rate": ["干净拒答率", "负样本拒答且不带引用的比例"],
+  "refusal_any_rate": ["任意拒答率", "负样本出现拒答话术的比例"],
+  "negative_cited_rate": ["拒答仍带引用率", "负样本拒答却挂引用的比例"],
+  "tool_route_accuracy": ["工具路由正确率", "该调/不该调工具是否判对"],
+  "completion_rate": ["任务完成率", "答案达到任务预期的比例"],
+  "avg_tool_steps": ["平均工具步数", "每个任务平均调用工具次数"],
+  "avg_tokens": ["平均 token", "每个任务平均 token 消耗"],
+  "negative_refusal_rate": ["负样本拒答率", "负样本中正确拒答比例"],
+  "forbidden_tool_rate": ["禁工具调用率", "明确不该调工具却调了的比例"],
+  "accuracy": ["路由准确率", "意图路由判对比例"],
+  "total": ["题数", "本组题目数量"],
+  "tasks": ["任务数", "本组任务数量"],
+  "success_rate": ["任务成功率", "多步任务达成目标的比例"],
+  "avg_steps": ["平均计划步数", "计划平均步骤数"],
+  "avg_ms": ["平均耗时", "单任务平均耗时（毫秒）"],
+};
+const RATE_KEYS = new Set([
+  "recall@1", "recall@5", "recall@16", "correct_rate", "citation_rate",
+  "citation_correct_rate", "citation_wrong_rate", "citation_missing_rate",
+  "refusal_rate", "refusal_any_rate", "negative_cited_rate",
+  "tool_route_accuracy", "completion_rate", "negative_refusal_rate",
+  "forbidden_tool_rate", "accuracy", "success_rate",
+]);
+function metricLabel(key) {
+  return (METRIC_DEFS[key] && METRIC_DEFS[key][0]) || key;
 }
+function metricDef(key) {
+  return (METRIC_DEFS[key] && METRIC_DEFS[key][1]) || "";
+}
+function fmtMetric(key, v) {
+  if (v === undefined || v === null) return "—";
+  if (RATE_KEYS.has(key)) return (Number(v) * 100).toFixed(1) + "%";
+  if (key === "avg_ms") return Math.round(v) + " ms";
+  if (key === "mrr" || key.startsWith("ndcg") || key.startsWith("precision")) {
+    return Number(v).toFixed(3);
+  }
+  if (key === "avg_tokens") return Number(v).toFixed(1);
+  if (key === "avg_steps" || key === "avg_tool_steps") return Number(v).toFixed(2);
+  return String(v);
+}
+function fmtDelta(key, d) {
+  if (d === undefined || d === null) return "—";
+  const sign = d > 0 ? "+" : "";
+  if (RATE_KEYS.has(key)) return sign + (Number(d) * 100).toFixed(1) + "pp";
+  if (key === "avg_ms") return sign + Math.round(d) + " ms";
+  if (key === "mrr" || key.startsWith("ndcg")) return sign + Number(d).toFixed(3);
+  return sign + Number(d).toFixed(2);
+}
+function reportContext(r) {
+  if (!r) return "";
+  const ds = r.dataset || {};
+  const name = (ds.path || "").split("/").pop();
+  const models = r.models || {};
+  const prompts = Object.entries(r.prompt_version || {})
+    .map(([k, v]) => k + "=" + v).join(" ");
+  return [
+    name ? "数据集 " + name + "（" + (ds.items === undefined || ds.items === null ? "?" : ds.items) + " 题 · " + (ds.sha256 || "").slice(0, 8) + "）" : "",
+    models.llm ? "模型 " + models.llm : "",
+    prompts ? "prompt " + prompts : "",
+  ].filter(Boolean).join(" · ");
+}
+
 
 function metricOf(res, key) {
   return res && res.latest && res.latest.metrics ? res.latest.metrics[key] : undefined;
@@ -601,10 +673,10 @@ function metricOf(res, key) {
 
 function updateMini(data) {
   const [ret, gen, router, plan] = data;
-  $("miniMrr").textContent = fmt(metricOf(ret, "mrr"));
-  $("miniCorrect").textContent = fmt(metricOf(gen, "correct_rate"));
-  $("miniRouterAcc").textContent = fmt(metricOf(router, "accuracy"));
-  $("miniPlanSuccess").textContent = fmt(metricOf(plan, "success_rate"));
+  $("miniMrr").textContent = fmtMetric("mrr", metricOf(ret, "mrr"));
+  $("miniCorrect").textContent = fmtMetric("correct_rate", metricOf(gen, "correct_rate"));
+  $("miniRouterAcc").textContent = fmtMetric("accuracy", metricOf(router, "accuracy"));
+  $("miniPlanSuccess").textContent = fmtMetric("success_rate", metricOf(plan, "success_rate"));
 }
 
 async function loadMiniEval() {
@@ -642,9 +714,13 @@ function renderAbCard(exp) {
   const meta = document.createElement("p");
   meta.className = "ab-meta";
   meta.textContent =
-    "task=" + exp.task + " · 可比=" + (exp.comparable ? "是" : "否（题集不一致）") +
+    "可比=" + (exp.comparable ? "是" : "否（题集不一致）") +
     (exp.cost ? " · " + exp.cost : "");
   card.appendChild(meta);
+  const ctx = document.createElement("p");
+  ctx.className = "ab-meta";
+  ctx.textContent = reportContext(exp);
+  if (ctx.textContent) card.appendChild(ctx);
 
   const table = document.createElement("table");
   table.className = "ab-table";
@@ -660,13 +736,13 @@ function renderAbCard(exp) {
     const row = comp[key];
     const tr = document.createElement("tr");
     const cells = [
-      key,
-      row.baseline == null ? "—" : String(row.baseline),
-      row.variant == null ? "—" : String(row.variant),
-      row.delta == null ? "—" : (row.delta > 0 ? "+" : "") + row.delta,
+      metricLabel(key),
+      fmtMetric(key, row.baseline),
+      fmtMetric(key, row.variant),
+      fmtDelta(key, row.delta),
     ];
     const ci = row.delta_ci95;
-    cells.push(ci ? "[" + ci.lo + ", " + ci.hi + "] · n=" + ci.pairs : "—");
+    cells.push(ci ? "[" + fmtMetric(key, ci.lo) + ", " + fmtMetric(key, ci.hi) + "] · n=" + ci.pairs : "—");
     cells.forEach((text, i) => {
       const td = document.createElement("td");
       td.textContent = text;
@@ -685,46 +761,156 @@ async function loadEval() {
   try {
     const data = await fetchEval();
     const [ret, gen, agent, router, plan, exps] = data;
+    state.evalHistories = { retrieval: ret, generation: gen, agent: agent, router: router, plan: plan };
     updateMini(data);
     renderAB(exps);
+    initCompare();
     const cards = [
-      metricCard("检索（最近）", ret.latest && ret.latest.metrics, [
-        ["recall@1", "recall@1"], ["recall@5", "recall@5"],
-        ["MRR", "mrr"], ["NDCG@16", "ndcg@16"],
-      ]),
-      metricCard("生成（最近）", gen.latest && gen.latest.metrics, [
-        ["正确率", "correct_rate"], ["引用率", "citation_rate"],
-        ["拒答率", "refusal_rate"],
-      ]),
-      metricCard("Agent（最近）", agent.latest && agent.latest.metrics, [
-        ["工具路由", "tool_route_accuracy"], ["完成率", "completion_rate"],
-        ["平均步数", "avg_tool_steps"], ["平均 token", "avg_tokens"],
-      ]),
-      metricCard("路由（最近）", router.latest && router.latest.metrics, [
-        ["准确率", "accuracy"], ["题数", "total"],
-      ]),
-      metricCard("计划执行（最近）", plan.latest && plan.latest.metrics, [
-        ["成功率", "success_rate"], ["平均步数", "avg_steps"],
-        ["平均 token", "avg_tokens"], ["平均耗时 ms", "avg_ms"],
-      ]),
+      metricCard("检索（最近）", ret.latest, ["recall@1", "recall@5", "mrr", "ndcg@16"]),
+      metricCard("生成（最近）", gen.latest, ["correct_rate", "citation_rate", "refusal_rate"]),
+      metricCard("Agent（最近）", agent.latest, ["tool_route_accuracy", "completion_rate", "avg_tool_steps", "avg_tokens"]),
+      metricCard("路由（最近）", router.latest, ["accuracy", "total"]),
+      metricCard("计划执行（最近）", plan.latest, ["success_rate", "avg_steps", "avg_tokens", "avg_ms"]),
     ];
     box.innerHTML = "";
     cards.forEach((c) => box.appendChild(c));
     const hint = document.createElement("p");
     hint.className = "muted";
-    hint.textContent = "数据来自最近一次评测报告；完整历史见 /eval/* 接口。";
+    hint.textContent = "比率为百分比；MRR/NDCG 保留 3 位；运行对比是点估计，配对区间看上方实验对比。";
     box.appendChild(hint);
   } catch (e) {
     box.textContent = "加载失败：" + e.message + "（评测数据需要管理员账号）";
   }
 }
 
-function metricCard(title, metrics, rows) {
+function initCompare() {
+  const task = $("cmpTask");
+  if (!task) return;
+  const names = { retrieval: "检索", generation: "生成", agent: "Agent", router: "路由", plan: "计划" };
+  task.innerHTML = "";
+  Object.keys(names).forEach((key) => {
+    const opt = document.createElement("option");
+    opt.value = key;
+    opt.textContent = names[key];
+    task.appendChild(opt);
+  });
+  task.onchange = () => fillCompareRuns();
+  fillCompareRuns();
+  $("cmpRun").onclick = () => renderCompare();
+}
+
+function evalRuns(task) {
+  const hist = state.evalHistories && state.evalHistories[task];
+  return (hist && hist.summary) || [];
+}
+
+function runLabel(entry) {
+  const ts = entry.ts ? new Date(entry.ts * 1000).toLocaleString() : "";
+  return "#" + entry.run + " " + (entry.note || "未命名") + (ts ? " · " + ts : "");
+}
+
+function fillCompareRuns() {
+  const task = $("cmpTask").value;
+  const runs = evalRuns(task);
+  const fill = (el, defaultIndex) => {
+    el.innerHTML = "";
+    runs.forEach((entry) => {
+      const opt = document.createElement("option");
+      opt.value = String(entry.run);
+      opt.textContent = runLabel(entry);
+      el.appendChild(opt);
+    });
+    if (runs.length) el.value = String(runs[Math.max(0, Math.min(defaultIndex, runs.length - 1))].run);
+  };
+  fill($("cmpA"), runs.length - 2);
+  fill($("cmpB"), runs.length - 1);
+  renderCompare();
+}
+
+function renderCompare() {
+  const box = $("cmpResult");
+  const task = $("cmpTask").value;
+  const runs = evalRuns(task);
+  const a = runs.find((r) => String(r.run) === $("cmpA").value);
+  const b = runs.find((r) => String(r.run) === $("cmpB").value);
+  box.innerHTML = "";
+  if (!a || !b) {
+    box.textContent = "至少需要两次运行才能对比。";
+    return;
+  }
+  const keys = Array.from(new Set([
+    ...Object.keys(a.metrics || {}),
+    ...Object.keys(b.metrics || {}),
+  ])).filter((k) => typeof (a.metrics || {})[k] === "number" || typeof (b.metrics || {})[k] === "number");
+  const table = document.createElement("table");
+  table.className = "ab-table";
+  const head = document.createElement("tr");
+  ["指标", "运行 A", "运行 B", "Δ（B-A）"].forEach((t) => {
+    const th = document.createElement("th");
+    th.textContent = t;
+    head.appendChild(th);
+  });
+  table.appendChild(head);
+  keys.forEach((key) => {
+    const av = (a.metrics || {})[key];
+    const bv = (b.metrics || {})[key];
+    if (typeof av !== "number" && typeof bv !== "number") return;
+    const tr = document.createElement("tr");
+    [metricLabel(key), fmtMetric(key, av), fmtMetric(key, bv),
+      fmtDelta(key, typeof av === "number" && typeof bv === "number" ? bv - av : null)]
+      .forEach((text, i) => {
+        const td = document.createElement("td");
+        td.textContent = text;
+        if (i === 3) td.className = "delta";
+        tr.appendChild(td);
+      });
+    table.appendChild(tr);
+  });
+  box.appendChild(table);
+  const ctxA = document.createElement("p");
+  ctxA.className = "muted";
+  ctxA.textContent = "A：" + runLabel(a) + " · " + reportContext(a);
+  const ctxB = document.createElement("p");
+  ctxB.className = "muted";
+  ctxB.textContent = "B：" + runLabel(b) + " · " + reportContext(b);
+  box.appendChild(ctxA);
+  box.appendChild(ctxB);
+}
+
+function renderDefs() {
+  const box = $("defsBody");
+  if (!box) return;
+  box.innerHTML = "";
+  Object.entries(METRIC_DEFS).forEach(([key, val]) => {
+    const row = document.createElement("div");
+    row.className = "def-row";
+    const name = document.createElement("b");
+    name.textContent = val[0];
+    const code = document.createElement("code");
+    code.textContent = key;
+    const desc = document.createElement("span");
+    desc.textContent = val[1];
+    row.appendChild(name);
+    row.appendChild(code);
+    row.appendChild(desc);
+    box.appendChild(row);
+  });
+}
+
+function metricCard(title, report, rows) {
   const el = document.createElement("div");
   el.className = "card";
   const h = document.createElement("h3");
   h.textContent = title;
   el.appendChild(h);
+  const ctxText = reportContext(report);
+  if (ctxText) {
+    const ctx = document.createElement("p");
+    ctx.className = "card-context";
+    ctx.textContent = ctxText;
+    el.appendChild(ctx);
+  }
+  const metrics = report && report.metrics;
   if (!metrics) {
     const p = document.createElement("div");
     p.className = "hint";
@@ -732,14 +918,15 @@ function metricCard(title, metrics, rows) {
     el.appendChild(p);
     return el;
   }
-  rows.forEach(([label, key]) => {
+  rows.forEach((key) => {
     if (metrics[key] === undefined || metrics[key] === null) return;
     const row = document.createElement("div");
     row.className = "metric";
+    row.title = metricDef(key);
     const span = document.createElement("span");
-    span.textContent = label;
+    span.textContent = metricLabel(key);
     const b = document.createElement("b");
-    b.textContent = String(metrics[key]);
+    b.textContent = fmtMetric(key, metrics[key]);
     row.appendChild(span);
     row.appendChild(b);
     el.appendChild(row);
@@ -1018,6 +1205,7 @@ async function openSourceFile() {
 
 // ---- 交互绑定 ----
 function wire() {
+  renderDefs();
   document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });

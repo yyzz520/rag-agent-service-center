@@ -79,6 +79,7 @@ def run_router_eval(note: str | None = None) -> dict:
         "note": note,
         "prompt_version": {"router": ROUTE_VERSION},
         "dataset": manifest.dataset_manifest(TASKS_PATH),
+        "models": {"llm": settings.llm_model, "embedding": settings.embed_model, "rerank": settings.rerank_model},
         "metrics": _metrics(items),
         "items": items,
     }
