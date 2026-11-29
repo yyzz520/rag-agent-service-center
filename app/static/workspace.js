@@ -215,7 +215,7 @@ function hideOverview() {
 
 function switchTab(name) {
   hideOverview();
-  document.querySelectorAll(".tab-btn").forEach((b) => {
+  document.querySelectorAll(".nav-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.tab === name);
   });
   document.querySelectorAll(".tab").forEach((s) => {
@@ -1018,9 +1018,14 @@ async function openSourceFile() {
 
 // ---- 交互绑定 ----
 function wire() {
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });
+
+  const toggleRun = (show) => $("runDrawer").classList.toggle("hidden", !show);
+  $("runToggle").onclick = () => toggleRun(true);
+  $("runToggleSide").onclick = () => toggleRun(true);
+  $("runClose").onclick = () => toggleRun(false);
 
   document.querySelectorAll(".scenario").forEach((btn) => {
     btn.onclick = () => {

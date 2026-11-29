@@ -23,41 +23,36 @@
   <div class="statusbar">
     <span class="pill">合成数据环境</span>
     <span class="pill">服务就绪</span>
+    <button id="runToggle" class="ghost run-toggle">运行详情</button>
     <span class="pill" id="traceId">trace: —</span>
   </div>
 
   <div class="layout">
     <aside class="side">
-      <h2>本次运行</h2>
-      <div class="kv"><span>用户</span><b id="runUser">—</b></div>
-      <div class="kv"><span>路由</span><b id="runRoute">—</b></div>
-      <div class="kv"><span>工具</span><b id="runTools">—</b></div>
-      <div class="kv"><span>状态</span><b id="runStatus">—</b></div>
-      <div class="kv"><span>trace</span><b id="runTrace" class="mono">—</b></div>
-      <div class="kv"><span>耗时</span><b id="runMs">—</b></div>
-
-      <h2>流程</h2>
-      <ol class="flow" id="flow">
-        <li data-phase="0">路由</li>
-        <li data-phase="1">工具</li>
-        <li data-phase="2">人工审批</li>
-        <li data-phase="3">答案</li>
-      </ol>
+      <h2>工作台</h2>
+      <nav class="side-nav" id="sideNav">
+        <button class="nav-btn active" data-tab="ingest">文档入库</button>
+        <button class="nav-btn" data-tab="rag">知识库问答</button>
+        <button class="nav-btn" data-tab="agent">智能体与审批</button>
+        <button class="nav-btn" data-tab="plan">计划任务</button>
+        <button class="nav-btn" data-tab="eval">评测数据</button>
+      </nav>
 
       <h2>评测快照</h2>
       <div class="mini-row"><span>检索 MRR</span><b id="miniMrr">—</b></div>
       <div class="mini-row"><span>生成正确率</span><b id="miniCorrect">—</b></div>
       <div class="mini-row"><span>路由准确率</span><b id="miniRouterAcc">—</b></div>
       <div class="mini-row"><span>计划成功率</span><b id="miniPlanSuccess">—</b></div>
-      <div class="mini-row"><span>pytest</span><b>123</b></div>
+      <div class="mini-row"><span>pytest</span><b>138</b></div>
       <p class="side-note">登录后自动读取最近一次评测；完整数据见「评测数据」页签。</p>
+      <button id="runToggleSide" class="ghost side-btn">查看本次运行</button>
     </aside>
 
     <div class="content">
       <section id="overview" class="overview">
         <div class="overview-head">
           <h2>三个可验证的场景</h2>
-          <p>选一个开始，或直接在下面页签里提问。</p>
+          <p>选一个开始，或从左侧菜单进入具体功能。</p>
         </div>
         <div class="overview-grid">
           <button class="scenario" data-scenario="rag">
@@ -80,14 +75,6 @@
           </button>
         </div>
       </section>
-
-      <nav class="tabs">
-        <button class="tab-btn active" data-tab="ingest">文档入库</button>
-        <button class="tab-btn" data-tab="rag">知识库问答</button>
-        <button class="tab-btn" data-tab="agent">智能体与审批</button>
-        <button class="tab-btn" data-tab="plan">计划任务</button>
-        <button class="tab-btn" data-tab="eval">评测数据</button>
-      </nav>
 
       <main>
         <section id="tab-ingest" class="tab active">
@@ -193,6 +180,27 @@
       </main>
     </div>
   </div>
+
+  <aside id="runDrawer" class="run-drawer hidden" aria-label="本次运行">
+    <div class="drawer-head">
+      <h3>本次运行</h3>
+      <button id="runClose" class="ghost">关闭</button>
+    </div>
+    <div class="kv"><span>用户</span><b id="runUser">—</b></div>
+    <div class="kv"><span>路由</span><b id="runRoute">—</b></div>
+    <div class="kv"><span>工具</span><b id="runTools">—</b></div>
+    <div class="kv"><span>状态</span><b id="runStatus">—</b></div>
+    <div class="kv"><span>trace</span><b id="runTrace" class="mono">—</b></div>
+    <div class="kv"><span>耗时</span><b id="runMs">—</b></div>
+
+    <h4>流程</h4>
+    <ol class="flow" id="flow">
+      <li data-phase="0">路由</li>
+      <li data-phase="1">工具</li>
+      <li data-phase="2">人工审批</li>
+      <li data-phase="3">答案</li>
+    </ol>
+  </aside>
 
   <details class="debug">
     <summary>原始响应（调试用）</summary>
