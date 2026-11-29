@@ -652,6 +652,108 @@ function fmtDelta(key, d) {
   if (key === "mrr" || key.startsWith("ndcg")) return sign + Number(d).toFixed(3);
   return sign + Number(d).toFixed(2);
 }
+
+function appendContext(el, report) {
+  if (!report) return;
+  const ds = report.dataset || {};
+  const name = (ds.path || "").split("/").pop();
+  const chips = [];
+  if (name) chips.push("题集 " + name + " · " + (ds.items === undefined ? "?" : ds.items) + " 题");
+  else chips.push("题集 未记录（旧报告）");
+  if (ds.sha256) chips.push("hash " + ds.sha256.slice(0, 8));
+  if (report.models && report.models.llm) chips.push("模型 " + report.models.llm);
+  else chips.push("模型 未记录（旧报告）");
+  Object.entries(report.prompt_version || {}).forEach(([k, v]) => chips.push("prompt " + k + "=" + v));
+  if (!chips.length) return;
+  const row = document.createElement("div");
+  row.className = "ctx-row";
+  chips.forEach((text) => {
+    const pill = document.createElement("span");
+    pill.className = "ctx-pill";
+    pill.textContent = text;
+    row.appendChild(pill);
+  });
+  el.appendChild(row);
+}
+
+const VERDICT_CHECKS = [
+  ["retrieval", "mrr", "检索 MRR", 0.70],
+  ["retrieval", "recall@1", "检索 recall@1", 0.55],
+  ["generation", "correct_rate", "生成正确率", 0.85],
+  ["generation", "citation_rate", "引用率", 0.90],
+  ["generation", "refusal_rate", "干净拒答率", 0.75],
+];
+
+function renderVerdict(data, exps) {
+  const el = $("evalVerdict");
+  const [ret, gen, agent, router, plan] = data;
+  const latest = {
+    retrieval: ret.latest, generation: gen.latest, agent: agent.latest,
+    router: router.latest, plan: plan.latest,
+  };
+  const bits = [];
+  const warn = [];
+  VERDICT_CHECKS.forEach(([task, key, label, threshold]) => {
+    const v = latest[task] && latest[task].metrics ? latest[task].metrics[key] : undefined;
+    if (v === undefined || v === null) return;
+    bits.push(label + " " + fmtMetric(key, v));
+    if (v < threshold) warn.push(label + "低于阈值（" + fmtMetric(key, v) + " < " + fmtMetric(key, threshold) + "）");
+  });
+  const routerAcc = latest.router && latest.router.metrics ? latest.router.metrics.accuracy : undefined;
+  if (routerAcc !== undefined) bits.push("路由 " + fmtMetric("accuracy", routerAcc));
+  const planRate = latest.plan && latest.plan.metrics ? latest.plan.metrics.success_rate : undefined;
+  if (planRate !== undefined) bits.push("计划 " + fmtMetric("success_rate", planRate));
+
+  const regressions = [];
+  const idx = { retrieval: 0, generation: 1, router: 3, plan: 4 };
+  [["retrieval", "mrr"], ["generation", "correct_rate"], ["router", "accuracy"], ["plan", "success_rate"]].forEach(([task, key]) => {
+    const hist = data[idx[task]];
+    const runs = hist && hist.summary ? hist.summary : [];
+    const last = runs[runs.length - 1];
+    const prev = runs[runs.length - 2];
+    if (!last || !prev) return;
+    const a = prev.metrics ? prev.metrics[key] : undefined;
+    const b = last.metrics ? last.metrics[key] : undefined;
+    if (typeof a === "number" && typeof b === "number" && b < a - 0.005) {
+      regressions.push(metricLabel(key) + " " + fmtMetric(key, b) + "（上轮 " + fmtMetric(key, a) + "）");
+    }
+  });
+  const expRuns = (exps && exps.runs) || [];
+  const latestExp = new Map();
+  expRuns.forEach((r) => latestExp.set(r.name, r));
+  latestExp.forEach((r) => {
+    Object.entries(r.comparison || {}).forEach(([key, row]) => {
+      const ci = row.delta_ci95;
+      if (row.delta < 0 && ci && ci.hi < 0) {
+        regressions.push((r.title || r.name) + " 的 " + metricLabel(key) + " 显著下降");
+      }
+    });
+  });
+
+  el.innerHTML = "";
+  const status = document.createElement("span");
+  status.className = "verdict-status " + (warn.length || regressions.length ? "warn" : "ok");
+  status.textContent = warn.length || regressions.length ? "需关注" : "达标";
+  const main = document.createElement("div");
+  main.className = "verdict-main";
+  main.textContent = "整体：" + (bits.length ? bits.join(" · ") : "暂无评测数据");
+  el.appendChild(status);
+  el.appendChild(main);
+
+  const sub = document.createElement("div");
+  sub.className = "verdict-sub";
+  const notes = [];
+  if (warn.length) notes.push("未达标：" + warn.join("；"));
+  if (regressions.length) notes.push("较上轮/实验下降：" + regressions.join("；"));
+  if (!notes.length) notes.push("较上轮无退化");
+  const agentChip = document.createElement("span");
+  agentChip.className = "ctx-pill";
+  agentChip.textContent = "Agent 版本：单版本";
+  sub.textContent = notes.join(" · ") + " ";
+  sub.appendChild(agentChip);
+  el.appendChild(sub);
+}
+
 function reportContext(r) {
   if (!r) return "";
   const ds = r.dataset || {};
@@ -711,47 +813,76 @@ function renderAbCard(exp) {
   const h = document.createElement("h3");
   h.textContent = "单变量实验：" + (exp.title || exp.name);
   card.appendChild(h);
+  appendContext(card, exp);
+
   const meta = document.createElement("p");
   meta.className = "ab-meta";
   meta.textContent =
     "可比=" + (exp.comparable ? "是" : "否（题集不一致）") +
     (exp.cost ? " · " + exp.cost : "");
   card.appendChild(meta);
-  const ctx = document.createElement("p");
-  ctx.className = "ab-meta";
-  ctx.textContent = reportContext(exp);
-  if (ctx.textContent) card.appendChild(ctx);
 
+  const comp = exp.comparison || {};
+  let up = 0, down = 0, flat = 0;
+  const lines = document.createElement("div");
+  lines.className = "verdict-lines";
+  Object.keys(comp).forEach((key) => {
+    const row = comp[key];
+    const ci = row.delta_ci95;
+    let verdict = "变化";
+    let cls = "";
+    if (ci) {
+      if (row.delta > 0 && ci.lo > 0) { verdict = "显著提升"; up++; cls = "up"; }
+      else if (row.delta < 0 && ci.hi < 0) { verdict = "显著下降"; down++; cls = "down"; }
+      else { verdict = "无显著变化"; flat++; }
+    }
+    const line = document.createElement("div");
+    line.className = "verdict-line " + cls;
+    line.textContent =
+      metricLabel(key) + "：" + fmtMetric(key, row.baseline) + " → " + fmtMetric(key, row.variant) +
+      "，" + verdict + "（Δ " + fmtDelta(key, row.delta) +
+      (ci ? "，95% CI [" + fmtMetric(key, ci.lo) + ", " + fmtMetric(key, ci.hi) + "]" : "") + "）";
+    lines.appendChild(line);
+  });
+  const summary = document.createElement("p");
+  summary.className = "ab-verdict";
+  summary.textContent = "结论：" + up + " 项显著提升，" + down + " 项显著下降，" + flat + " 项无显著变化。";
+  card.appendChild(summary);
+  card.appendChild(lines);
+
+  const details = document.createElement("details");
+  details.className = "tech-details";
+  const ds = document.createElement("summary");
+  ds.textContent = "技术细节（原始指标表）";
+  details.appendChild(ds);
   const table = document.createElement("table");
   table.className = "ab-table";
   const head = document.createElement("tr");
-  ["指标", "baseline", "variant", "Δ", "Δ 95% CI"].forEach((t) => {
+  ["指标", "Baseline", "Variant", "Δ", "Δ 95% CI"].forEach((t) => {
     const th = document.createElement("th");
     th.textContent = t;
     head.appendChild(th);
   });
   table.appendChild(head);
-  const comp = exp.comparison || {};
   Object.keys(comp).forEach((key) => {
     const row = comp[key];
     const tr = document.createElement("tr");
-    const cells = [
+    const ci = row.delta_ci95;
+    [
       metricLabel(key),
       fmtMetric(key, row.baseline),
       fmtMetric(key, row.variant),
       fmtDelta(key, row.delta),
-    ];
-    const ci = row.delta_ci95;
-    cells.push(ci ? "[" + fmtMetric(key, ci.lo) + ", " + fmtMetric(key, ci.hi) + "] · n=" + ci.pairs : "—");
-    cells.forEach((text, i) => {
+      ci ? "[" + fmtMetric(key, ci.lo) + ", " + fmtMetric(key, ci.hi) + "] · n=" + ci.pairs : "—",
+    ].forEach((text) => {
       const td = document.createElement("td");
       td.textContent = text;
-      if (i === 3 && row.delta) td.className = row.delta > 0 ? "up" : row.delta < 0 ? "down" : "";
       tr.appendChild(td);
     });
     table.appendChild(tr);
   });
-  card.appendChild(table);
+  details.appendChild(table);
+  card.appendChild(details);
   return card;
 }
 
@@ -763,6 +894,7 @@ async function loadEval() {
     const [ret, gen, agent, router, plan, exps] = data;
     state.evalHistories = { retrieval: ret, generation: gen, agent: agent, router: router, plan: plan };
     updateMini(data);
+    renderVerdict(data, exps);
     renderAB(exps);
     initCompare();
     const cards = [
@@ -903,13 +1035,7 @@ function metricCard(title, report, rows) {
   const h = document.createElement("h3");
   h.textContent = title;
   el.appendChild(h);
-  const ctxText = reportContext(report);
-  if (ctxText) {
-    const ctx = document.createElement("p");
-    ctx.className = "card-context";
-    ctx.textContent = ctxText;
-    el.appendChild(ctx);
-  }
+  appendContext(el, report);
   const metrics = report && report.metrics;
   if (!metrics) {
     const p = document.createElement("div");

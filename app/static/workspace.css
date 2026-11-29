@@ -770,3 +770,45 @@ code { background: #eef2ff; padding: 1px 5px; border-radius: 4px; }
 @media (max-width: 900px) {
   .defs-body { grid-template-columns: 1fr; }
 }
+
+/* 评测结论 / 上下文 chips */
+.eval-verdict {
+  background: linear-gradient(135deg, #fff 0%, #f8fbff 100%);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.verdict-status {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+.verdict-status.ok { background: var(--ok-bg); color: var(--ok); }
+.verdict-status.warn { background: var(--warn-bg); color: var(--warn); }
+.verdict-main { font-size: 15px; font-weight: 600; color: var(--ink); }
+.verdict-sub { margin-top: 6px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+
+.ctx-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.ctx-pill {
+  display: inline-block;
+  font-size: 10px;
+  color: #475569;
+  background: #f1f5f9;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.ab-verdict { margin: 4px 0 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.verdict-lines { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.verdict-line { font-size: 12px; color: var(--ink-2); line-height: 1.7; }
+.verdict-line.up { color: var(--ok); }
+.verdict-line.down { color: var(--err); }
+.tech-details { margin-top: 8px; }
+.tech-details summary { cursor: pointer; font-size: 11px; color: var(--muted); }
+.tech-details .ab-table { margin-top: 8px; }
