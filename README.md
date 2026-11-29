@@ -149,6 +149,19 @@ make seed-demo-docs   # 启动服务后批量上传（admin）
 
 扫描件演示复用 `samples/medical/清源缓释片出厂检验报告扫描件.pdf`（OCR 需 MinerU key）。
 
+## 定时评测
+
+```bash
+./scripts/eval_nightly.sh                 # 默认 --with-llm --gate，日志写 logs/
+EVAL_ARGS="--gate" ./scripts/eval_nightly.sh
+make eval-nightly
+```
+
+- 日志：`logs/eval-suite-YYYY-MM-DD.log`；失败退出码非 0
+- 告警：设置 `EVAL_ALERT_WEBHOOK` 后失败会 POST 一条 JSON
+- cron 模板：`deploy/cron/eval-suite.crontab`（改仓库路径后 `crontab ...`）
+- GitHub Actions 的 `schedule` 暂缓：当前账户 billing 未恢复，且 CI 需要先重建索引；恢复后再加定时 workflow，避免每天失败邮件
+
 ## Agent Skills（可复用技能封装）
 
 - `.claude/skills/enterprise-kb-qa/`：企业知识库问答，含引用/拒答契约与失败处理

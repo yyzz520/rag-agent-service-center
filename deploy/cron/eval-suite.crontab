@@ -1,0 +1,7 @@
+# 每天 02:17 跑评测套件（生成/Agent/计划 + 门禁）。
+# 安装：
+#   1) 把下面的 /path/to/rag-agent-service-center 改成实际仓库路径
+#   2) crontab deploy/cron/eval-suite.crontab
+# 说明：cron 不加载 shell profile；Python 会自己读项目 .env。
+# 可选：在 crontab 上方加 EVAL_ALERT_WEBHOOK=https://... 做失败告警。
+17 2 * * * cd /path/to/rag-agent-service-center && ./scripts/eval_nightly.sh

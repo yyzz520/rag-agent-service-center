@@ -91,6 +91,13 @@
 
 API：`POST /api/v1/eval/experiments`（body: `{"name":"rerank"}`）、`GET /api/v1/eval/experiments`。
 
+### 定时评测
+
+- 本地：`./scripts/eval_nightly.sh`（默认 `--with-llm --gate`，可用 `EVAL_ARGS` 覆盖），日志 `logs/eval-suite-YYYY-MM-DD.log`
+- cron：`deploy/cron/eval-suite.crontab`，改仓库路径后安装
+- 告警：`EVAL_ALERT_WEBHOOK`（POST JSON）
+- GitHub Actions `schedule` 暂缓：billing 未恢复 + CI 无索引，先手动/本地 cron
+
 ### 评测套件（eval-suite）
 
 `make eval-suite` 默认跑路由 + 检索（低成本）；`ARGS="--with-llm --gate"` 加生成/Agent/计划并执行门禁；`ARGS="--experiment rerank"` 跑单变量 A/B。每项独立捕获异常，汇总写 `data/eval/suite_reports.jsonl`，任一项失败或门禁失败时非 0 退出。操作方法与解读口径见 `.claude/skills/eval-suite/SKILL.md`——Skill 只负责调用与解读，评分/阈值仍在代码里。
