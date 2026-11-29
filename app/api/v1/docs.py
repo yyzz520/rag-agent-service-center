@@ -56,8 +56,8 @@ def upload_doc(
         file_name = sanitize_file_name(file.filename)
     except ValueError as e:
         return error(40001, str(e))
-    content = file.file.read()
     max_bytes = settings.max_upload_mb * 1024 * 1024
+    content = file.file.read(max_bytes + 1)  # 先限读，避免超大文件先吃满内存
     if len(content) > max_bytes:
         return error(40001, f"文件超过大小上限（{settings.max_upload_mb}MB）")
     if len(content) == 0:

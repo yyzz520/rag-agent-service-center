@@ -316,8 +316,9 @@ def agent_chat(
         })
     except AgentRunLimitError as e:
         return error(42901, f"运行超限：{e}", status=429)
-    except Exception as e:
-        return error(50001, f"模型调用失败：{e}", status=500)
+    except Exception:
+        logger.error("Agent 对话失败", exc_info=True)
+        return error(50001, "模型调用失败，请稍后重试", status=500)
     finally:
         _record_tokens(user.tenant_id)
         end_trace(token)
@@ -529,8 +530,9 @@ async def _agent_stream(
         yield sse_event("done", {"answer": answer, "tools": tools_used, "route": route})
     except AgentRunLimitError as e:
         yield sse_event("error", {"message": f"运行超限：{e}", "code": 42901})
-    except Exception as e:
-        yield sse_event("error", {"message": f"模型调用失败：{e}"})
+    except Exception:
+        logger.error("Agent 流式失败", exc_info=True)
+        yield sse_event("error", {"message": "模型调用失败，请稍后重试"})
     finally:
         _record_tokens(tenant_id)
         end_trace(token)
@@ -625,8 +627,9 @@ def agent_approve(
             })
     except AgentRunLimitError as e:
         return error(42901, f"运行超限：{e}", status=429)
-    except Exception as e:
-        return error(50001, f"审批恢复失败：{e}", status=500)
+    except Exception:
+        logger.error("Agent 审批恢复失败", exc_info=True)
+        return error(50001, "审批恢复失败，请稍后重试", status=500)
     finally:
         _record_tokens(user.tenant_id)  # 审批不拦（否则挂起任务永远批不了），但消耗照记
         end_trace(token)

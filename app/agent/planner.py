@@ -6,7 +6,6 @@
 - 演示场景使用项目自带的虚构医药/仓储数据，不涉及真实业务材料。
 """
 import json
-import re
 from datetime import datetime, timezone
 from typing import Annotated, TypedDict
 
@@ -15,9 +14,11 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from langgraph.types import interrupt
 
-from app.agent import toolkit
+from app.agent import execution_ledger, toolkit
+from app.agent.approval import LOCAL_READ_ONLY_TOOLS
 from app.ai.providers import primary_llm
 from app.config import settings
+from app.rag.json_utils import extract_json
 from app.rag.prompts import get_prompt
 from app.rag.trace import current_usage
 
@@ -88,12 +89,8 @@ def generate_plan(question: str, tools: dict, llm) -> list[dict]:
     rec = current_usage()
     if rec is not None:
         rec.record(msg)
-    match = re.search(r"\{.*\}", _text(msg), re.S)
-    if not match:
-        return []
-    try:
-        data = json.loads(match.group(0))
-    except json.JSONDecodeError:
+    data = extract_json(_text(msg))
+    if not isinstance(data, dict):
         return []
     return _validate_plan(data.get("steps"), tools)
 
@@ -166,10 +163,26 @@ def build_plan_agent(
             return {}
         step = plan[index]
         tool = tools.get(step["tool"])
-        try:
-            result = str(tool.invoke(step.get("args") or {})) if tool else "工具不存在，未执行"
-        except Exception as exc:
-            result = f"步骤执行失败：{exc}"
+        result = "工具不存在，未执行"
+        if tool is not None:
+            external = step["tool"] not in LOCAL_READ_ONLY_TOOLS
+            execute = True
+            if external:
+                # 计划步骤跨崩溃/重放时按 (scope, step_index) 落台账；写入前落账，at-most-once。
+                try:
+                    execute = execution_ledger.mark_executed(
+                        scope, f"plan-step:{index}", step["tool"],
+                        json.dumps(step.get("args") or {}, ensure_ascii=False, sort_keys=True),
+                    )
+                except Exception:
+                    execute = False
+            if not execute:
+                result = "该步骤此前已提交执行（幂等保护），未重复执行"
+            else:
+                try:
+                    result = str(tool.invoke(step.get("args") or {}))
+                except Exception as exc:
+                    result = f"步骤执行失败：{exc}"
         rec = current_usage()
         if rec is not None:
             rec.count_tool()

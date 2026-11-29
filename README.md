@@ -209,6 +209,7 @@ make eval-nightly
 - [评测说明（三层评测、指标口径、已知边界）](docs/evaluation.md)
 - [Agent Harness 层（能力矩阵、扩展点、生产级判断标准）](docs/harness.md)
 - [业务案例：制药企业 GMP 物料/成品仓质量合规助手](docs/case-study.md)
+- [五维代码审查报告（接口/异常/状态/解析/安全）](docs/audit.md)
 - [架构决策记录（RRF / 存储 / 多副本）](docs/adr/)
 - [变更记录](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md)
 

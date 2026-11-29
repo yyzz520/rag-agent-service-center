@@ -8,6 +8,8 @@
 
 全部仅管理员可调；旧 /rag/*-eval 路径保留为隐藏兼容别名。
 """
+import logging
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -24,6 +26,8 @@ from app.rag.gen_eval import read_gen_reports, run_gen_eval
 from app.rag.plan_eval import read_plan_reports, run_plan_eval
 from app.rag.router_eval import read_router_reports, run_router_eval
 from app.services.audit import record as audit_record
+
+logger = logging.getLogger("app.api.eval")
 
 router = APIRouter(prefix="/eval", tags=["评测"])
 
@@ -83,8 +87,9 @@ def run_plan_now(
         report = run_plan_eval(note=req.note)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"计划评测失败：{e}", status=500)
+    except Exception:
+        logger.error("计划评测失败", exc_info=True)
+        return error(50001, "计划评测失败，请查看服务日志", status=500)
     audit_record(db, user, "eval.plan", req.note or "",
                  f"success_rate={report['metrics'].get('success_rate')}")
     return ok(report)
@@ -105,8 +110,9 @@ def run_router_now(
         report = run_router_eval(note=req.note)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"路由评测失败：{e}", status=500)
+    except Exception:
+        logger.error("路由评测失败", exc_info=True)
+        return error(50001, "路由评测失败，请查看服务日志", status=500)
     audit_record(db, user, "eval.router", req.note or "", f"accuracy={report['metrics'].get('accuracy')}")
     return ok(report)
 
@@ -129,8 +135,9 @@ def run_experiment_now(
         report = run_experiment(req.name, note=req.note)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"实验失败：{e}", status=500)
+    except Exception:
+        logger.error("实验失败", exc_info=True)
+        return error(50001, "实验失败，请查看服务日志", status=500)
     audit_record(db, user, "eval.experiment", req.name, f"comparable={report.get('comparable')}")
     return ok(report)
 
@@ -156,8 +163,9 @@ def run_retrieval_now(
         report = run_eval(note=req.note, overrides=overrides)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"检索评测失败：{e}", status=500)
+    except Exception:
+        logger.error("检索评测失败", exc_info=True)
+        return error(50001, "检索评测失败，请查看服务日志", status=500)
     audit_record(db, user, "eval.retrieval", req.note or "", f"total={report['metrics'].get('total')}")
     return ok(report)
 
@@ -177,8 +185,9 @@ def run_generation_now(
         report = run_gen_eval(note=req.note)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"生成评测失败：{e}", status=500)
+    except Exception:
+        logger.error("生成评测失败", exc_info=True)
+        return error(50001, "生成评测失败，请查看服务日志", status=500)
     audit_record(db, user, "eval.generation", req.note or "", f"total={report['metrics'].get('total')}")
     return ok(report)
 
@@ -198,8 +207,9 @@ def run_agent_now(
         report = run_agent_eval(note=req.note)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"Agent 评测失败：{e}", status=500)
+    except Exception:
+        logger.error("Agent 评测失败", exc_info=True)
+        return error(50001, "Agent 评测失败，请查看服务日志", status=500)
     audit_record(db, user, "eval.agent", req.note or "", f"tasks={report['metrics'].get('tasks')}")
     return ok(report)
 

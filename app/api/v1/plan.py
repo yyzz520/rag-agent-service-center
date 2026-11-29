@@ -156,7 +156,7 @@ def agent_plan(
             })
     except Exception as e:
         logger.warning("计划生成失败: %s", e, exc_info=True)
-        return error(50001, f"计划生成失败：{e}", status=500)
+        return error(50001, "计划生成失败，请稍后重试", status=500)
     finally:
         _record_tokens(user.tenant_id)
         end_trace(token)
@@ -234,7 +234,7 @@ def agent_plan_approve(
             })
     except Exception as e:
         logger.warning("计划审批失败: %s", e, exc_info=True)
-        return error(50001, f"计划审批失败：{e}", status=500)
+        return error(50001, "计划审批失败，请稍后重试", status=500)
     finally:
         _record_tokens(user.tenant_id)
         end_trace(token)

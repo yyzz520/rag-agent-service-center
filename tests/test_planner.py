@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
@@ -8,6 +10,11 @@ from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
 
 from app.agent import planner
+
+
+@pytest.fixture(autouse=True)
+def _ledger_ok(monkeypatch):
+    monkeypatch.setattr(planner.execution_ledger, "mark_executed", lambda *a, **k: True)
 
 
 class ScriptedChatModel(BaseChatModel):
@@ -139,3 +146,17 @@ def test_validate_plan_drops_unknown_and_duplicate_steps():
     ]
     out = planner._validate_plan(steps, tools)
     assert [s["args"]["batch_no"] for s in out] == ["QS-1", "QS-2"]
+
+
+def test_duplicate_plan_step_is_skipped(monkeypatch):
+    monkeypatch.setattr(planner.execution_ledger, "mark_executed", lambda *a, **k: False)
+    model = ScriptedChatModel(responses=[
+        _plan({"goal": "查批号状态", "tool": "fake_storage", "args": {"batch_no": "QS-9"}}),
+        AIMessage(content="完成。"),
+    ])
+    app, executed, config = _make_agent(model)
+    app.invoke({"messages": [HumanMessage("查批号 QS-9")]}, config)
+    done = app.invoke(Command(resume={"type": "approve"}), config)
+
+    assert executed == []
+    assert "幂等保护" in done["results"][0]["result"]

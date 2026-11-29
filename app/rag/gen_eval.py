@@ -16,6 +16,7 @@ from app.ai.providers import primary_llm
 from app.config import settings
 from app.rag import cache, manifest, prompts
 from app.rag.chain import run_rag
+from app.rag.json_utils import extract_json
 from app.rag.prompts import get_prompt
 from app.rag.refusal import REFUSAL_MARKERS
 from app.rag.stats import bootstrap_ci, stability
@@ -45,10 +46,9 @@ def _judge(question: str, expected: str, answer: str) -> dict:
             _JUDGE_PROMPT.format(question=question, expected=expected, answer=answer)
         )
         text = _text(msg)
-        match = re.search(r"\{.*\}", text, re.S)
-        if not match:
+        data = extract_json(text)
+        if not isinstance(data, dict):
             return {"correct": None, "reason": f"judge 未返回 JSON: {text[:120]}", "error": True}
-        data = json.loads(match.group(0))
         return {
             "correct": bool(data.get("correct")),
             "reason": str(data.get("reason", ""))[:300],

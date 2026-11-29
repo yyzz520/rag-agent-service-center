@@ -112,8 +112,9 @@ def chat(
             "answer": out["answer"],
             "sources": out["sources"],
         })
-    except Exception as e:
-        return error(50001, f"模型调用失败：{e}", status=500)
+    except Exception:
+        logger.error("RAG 问答失败", exc_info=True)
+        return error(50001, "模型调用失败，请稍后重试", status=500)
     finally:
         _record_tokens(user.tenant_id)
         end_trace(token)
@@ -199,9 +200,10 @@ async def _rag_stream(
         answer, sources = finalize("".join(buf), ctx["sources"])
         log_answer(question, answer)
         yield sse_event("done", {"answer": answer, "sources": sources})
-    except Exception as e:
+    except Exception:
         # 断连/异常：try/finally 保证 trace 收尾；错误透给前端
-        yield sse_event("error", {"message": f"模型调用失败：{e}"})
+        logger.error("RAG 流式失败", exc_info=True)
+        yield sse_event("error", {"message": "模型调用失败，请稍后重试"})
     finally:
         _record_tokens(tenant_id)
         end_trace(token)
@@ -243,8 +245,8 @@ def run_eval_now(
         report = run_eval(note=req.note, overrides=overrides)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"评测失败：{e}", status=500)
+    except Exception:
+        return error(50001, "评测失败，请查看服务日志", status=500)
     return ok(report)
 
 
@@ -268,8 +270,8 @@ def run_agent_eval_now(
         report = run_agent_eval(note=req.note)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"agent 评测失败：{e}", status=500)
+    except Exception:
+        return error(50001, "agent 评测失败，请查看服务日志", status=500)
     return ok(report)
 
 
@@ -293,8 +295,8 @@ def run_gen_eval_now(
         report = run_gen_eval(note=req.note, repeat=req.repeat)
     except ValueError as e:
         return error(40001, str(e))
-    except Exception as e:
-        return error(50001, f"生成评测失败：{e}", status=500)
+    except Exception:
+        return error(50001, "生成评测失败，请查看服务日志", status=500)
     return ok(report)
 
 
