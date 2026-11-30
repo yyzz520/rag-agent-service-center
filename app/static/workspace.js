@@ -709,14 +709,18 @@ function renderVerdict(data, exps) {
   const idx = { retrieval: 0, generation: 1, router: 3, plan: 4 };
   [["retrieval", "mrr"], ["generation", "correct_rate"], ["router", "accuracy"], ["plan", "success_rate"]].forEach(([task, key]) => {
     const hist = data[idx[task]];
-    const runs = hist && hist.summary ? hist.summary : [];
-    const last = runs[runs.length - 1];
-    const prev = runs[runs.length - 2];
+    const runs = (hist && hist.summary) ? hist.summary : [];
+    const standard = runs.filter((r) => !String(r.note || "").startsWith("exp:"));
+    if (!standard.length) return;
+    const latestHash = ((standard[standard.length - 1].dataset || {}).sha256);
+    const same = standard.filter((r) => (r.dataset || {}).sha256 === latestHash);
+    const last = same[same.length - 1];
+    const prev = same[same.length - 2];
     if (!last || !prev) return;
     const a = prev.metrics ? prev.metrics[key] : undefined;
     const b = last.metrics ? last.metrics[key] : undefined;
     if (typeof a === "number" && typeof b === "number" && b < a - 0.005) {
-      regressions.push(metricLabel(key) + " " + fmtMetric(key, b) + "（上轮 " + fmtMetric(key, a) + "）");
+      regressions.push(metricLabel(key) + " " + fmtMetric(key, b) + "（上轮标准运行 " + fmtMetric(key, a) + "）");
     }
   });
   const expRuns = (exps && exps.runs) || [];
@@ -775,7 +779,7 @@ function metricOf(res, key) {
 }
 
 function updateMini(data) {
-  const [ret, gen, router, plan] = data;
+  const [ret, gen, agent, router, plan] = data;
   $("miniMrr").textContent = fmtMetric("mrr", metricOf(ret, "mrr"));
   $("miniCorrect").textContent = fmtMetric("correct_rate", metricOf(gen, "correct_rate"));
   $("miniRouterAcc").textContent = fmtMetric("accuracy", metricOf(router, "accuracy"));
