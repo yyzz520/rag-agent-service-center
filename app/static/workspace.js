@@ -660,6 +660,7 @@ function appendContext(el, report) {
   const chips = [];
   if (name) chips.push("题集 " + name + " · " + (ds.items === undefined ? "?" : ds.items) + " 题");
   else chips.push("题集 未记录（旧报告）");
+  if (report.note) chips.push("运行 " + report.note);
   if (ds.sha256) chips.push("hash " + ds.sha256.slice(0, 8));
   if (report.models && report.models.llm) chips.push("模型 " + report.models.llm);
   else chips.push("模型 未记录（旧报告）");
@@ -938,24 +939,35 @@ function evalRuns(task) {
 
 function runLabel(entry) {
   const ts = entry.ts ? new Date(entry.ts * 1000).toLocaleString() : "";
-  return "#" + entry.run + " " + (entry.note || "未命名") + (ts ? " · " + ts : "");
+  const ds = entry.dataset || {};
+  const dsName = (ds.path || "").split("/").pop();
+  return "#" + entry.run + " " + (entry.note || "未命名") +
+    (ts ? " · " + ts : "") +
+    (dsName ? " · " + dsName + "/" + (ds.items === undefined ? "?" : ds.items) + "题" : "");
 }
 
 function fillCompareRuns() {
   const task = $("cmpTask").value;
   const runs = evalRuns(task);
+  const latestHash = runs.length ? ((runs[runs.length - 1].dataset || {}).sha256) : null;
+  const sameDataset = latestHash
+    ? runs.filter((r) => ((r.dataset || {}).sha256 === latestHash))
+    : runs;
+  const pool = sameDataset.length >= 2 ? sameDataset : runs;
   const fill = (el, defaultIndex) => {
     el.innerHTML = "";
-    runs.forEach((entry) => {
+    pool.forEach((entry) => {
       const opt = document.createElement("option");
       opt.value = String(entry.run);
       opt.textContent = runLabel(entry);
       el.appendChild(opt);
     });
-    if (runs.length) el.value = String(runs[Math.max(0, Math.min(defaultIndex, runs.length - 1))].run);
+    if (pool.length) {
+      el.value = String(pool[Math.max(0, Math.min(defaultIndex, pool.length - 1))].run);
+    }
   };
-  fill($("cmpA"), runs.length - 2);
-  fill($("cmpB"), runs.length - 1);
+  fill($("cmpA"), pool.length - 2);
+  fill($("cmpB"), pool.length - 1);
   renderCompare();
 }
 
@@ -969,6 +981,16 @@ function renderCompare() {
   if (!a || !b) {
     box.textContent = "至少需要两次运行才能对比。";
     return;
+  }
+  const hashA = (a.dataset || {}).sha256;
+  const hashB = (b.dataset || {}).sha256;
+  const comparable = Boolean(hashA && hashB && hashA === hashB);
+  if (!comparable) {
+    const warn = document.createElement("div");
+    warn.className = "compare-warn";
+    warn.textContent = "题集不同，不能计算差值；请选择同一题集的两次运行。（A: " +
+      ((a.dataset || {}).items || "?") + " 题，B: " + ((b.dataset || {}).items || "?") + " 题）";
+    box.appendChild(warn);
   }
   const keys = Array.from(new Set([
     ...Object.keys(a.metrics || {}),
@@ -989,7 +1011,7 @@ function renderCompare() {
     if (typeof av !== "number" && typeof bv !== "number") return;
     const tr = document.createElement("tr");
     [metricLabel(key), fmtMetric(key, av), fmtMetric(key, bv),
-      fmtDelta(key, typeof av === "number" && typeof bv === "number" ? bv - av : null)]
+      comparable && typeof av === "number" && typeof bv === "number" ? fmtDelta(key, bv - av) : "不可比"]
       .forEach((text, i) => {
         const td = document.createElement("td");
         td.textContent = text;
