@@ -174,26 +174,29 @@
             <div id="defsBody" class="defs-body"></div>
           </details>
 
-          <div class="card run-compare">
-            <h3>运行对比</h3>
-            <p class="muted">只比较同一题集的两次运行；不同题集不计算差值。单变量的配对区间看下方实验卡。</p>
-            <div class="row compare-row">
-              <select id="cmpTask">
-                <option value="retrieval">检索</option>
-                <option value="generation">生成</option>
-                <option value="agent">Agent</option>
-                <option value="router">路由</option>
-                <option value="plan">计划</option>
-              </select>
-              <select id="cmpA"></select>
-              <span class="muted">vs</span>
-              <select id="cmpB"></select>
-              <button id="cmpRun" class="ghost">对比</button>
-            </div>
-            <div id="cmpResult" class="cmp-result muted">选择两次运行后对比。</div>
-          </div>
-
           <div id="abPanel" class="ab-panel"></div>
+          <details class="tech-details run-compare-wrap">
+            <summary>高级：任意两次运行对比（点估计）</summary>
+            <div class="card run-compare">
+              <p class="muted">只比较同一题集的两次运行；不同题集不计算差值。单变量的配对区间看上方实验卡。</p>
+              <div class="row compare-row">
+                <select id="cmpTask">
+                  <option value="retrieval">检索</option>
+                  <option value="generation">生成</option>
+                  <option value="agent">Agent</option>
+                  <option value="router">路由</option>
+                  <option value="plan">计划</option>
+                </select>
+                <select id="cmpA"></select>
+                <span class="muted">vs</span>
+                <select id="cmpB"></select>
+                <button id="cmpRun" class="ghost">对比</button>
+              </div>
+              <div id="cmpResult" class="cmp-result muted">选择两次运行后对比。</div>
+            </div>
+          </details>
+
+
           <div class="row">
             <button id="loadEval" class="ghost">刷新评测数据</button>
             <span class="muted">读取最近一次评测报告（需管理员权限）</span>

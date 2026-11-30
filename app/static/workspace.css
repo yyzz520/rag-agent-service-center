@@ -822,3 +822,6 @@ code { background: #eef2ff; padding: 1px 5px; border-radius: 4px; }
   font-size: 12px;
   margin-bottom: 8px;
 }
+
+.run-compare-wrap { margin: 4px 0 14px; }
+.run-compare-wrap > summary { margin-bottom: 8px; }
